@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ランダム〇×問題</title>
+
+<style>
+    body {
+        font-family: "Segoe UI", "Hiragino Sans", "Helvetica", sans-serif;
+        margin: 20px;
+        background: #f5f5f5;
+        text-align: center;
+    }
+
+    h2 {
+        margin-bottom: 10px;
+        font-size: 28px;
+    }
+
+    /* --- 統計表示 --- */
+    #stats {
+        background: #fff;
+        padding: 10px;
+        border-radius: 12px;
+        font-size: 18px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    /* --- 問題文 --- */
+    #questionBox {
+        background: #fff;
+        padding: 20px;
+        border-radius: 12px;
+        margin-bottom: 25px;
+        font-size: 20px;
+        line-height: 1.7;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    /* --- 〇×ボタン --- */
+    .btn {
+        display: inline-block;
+        font-size: 45px;
+        padding: 20px 40px;
+        margin: 10px;
+        border-radius: 16px;
+        border: none;
+        cursor: pointer;
+        width: 40%;
+        max-width: 230px;
+        color: white;
+    }
+
+    #btn-true {
+        background-color: #4da3ff;
+    }
+
+    #btn-false {
+        background-color: #6fdc6f;
+    }
+
+    /* --- 次へボタン --- */
+    #nextBtn {
+        display: none;
+        background-color: #555;
+        color: white;
+        font-size: 22px;
+        padding: 14px 30px;
+        border-radius: 10px;
+        border: none;
+        cursor: pointer;
+        margin-top: 20px;
+    }
+
+    /* --- 結果表示 --- */
+    #result {
+        font-size: 26px;
+        font-weight: bold;
+        margin-top: 15px;
+    }
+
+    /* ===============================
+       📱 スマホ用レイアウト調整
+       ===============================*/
+    @media (max-width: 600px) {
+        body {
+            margin: 10px;
+        }
+
+        #stats {
+            font-size: 16px;
+            padding: 8px;
+        }
+
+        #questionBox {
+            font-size: 18px;
+            padding: 15px;
+        }
+
+        .btn {
+            width: 85%;
+            max-width: none;
+            font-size: 50px;
+            padding: 18px 0;
+        }
+
+        #nextBtn {
+            width: 85%;
+            font-size: 20px;
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<h2>ランダム〇×問題</h2>
+
+<div id="stats">読み込み中...</div>
+
+<div id="questionBox">問題を読み込み中...</div>
+
+<button id="btn-true" class="btn">⭕</button>
+<button id="btn-false" class="btn">❌</button>
+
+<div id="result"></div>
+
+<button id="nextBtn">次の問題へ ▶</button>
+
+<script>
+    let problems = [];
+    let used = new Set();
+    let correctCount = 0;
+    let answeredCount = 0;
+    let current;
+
+    async function loadCSV() {
+        const res = await fetch("problems.csv");
+        const text = await res.text();
+
+        problems = text.trim().split("\n").map(line => {
+            const [no, text, ans] = line.split(",");
+            return { no, text, ans: ans.trim() };
+        });
+
+        updateStats();
+        next();
+    }
+
+    function updateStats() {
+        let rate = answeredCount === 0 ? 0 : Math.round((correctCount / answeredCount) * 100);
+        document.getElementById("stats").textContent =
+            `全問題数：${problems.length}　 現在：${answeredCount + 1}問目　 正答率：${rate}%`;
+    }
+
+    function next() {
+        document.getElementById("result").textContent = "";
+        document.getElementById("nextBtn").style.display = "none";
+        document.getElementById("btn-true").disabled = false;
+        document.getElementById("btn-false").disabled = false;
+
+        if (used.size === problems.length) {
+            document.getElementById("questionBox").textContent = "全ての問題が終了しました！";
+            return;
+        }
+
+        while (true) {
+            let idx = Math.floor(Math.random() * problems.length);
+            if (!used.has(idx)) {
+                used.add(idx);
+                current = problems[idx];
+                break;
+            }
+        }
+
+        document.getElementById("questionBox").textContent = current.no + "： " + current.text;
+
+        updateStats();
+    }
+
+    function answer(userAns) {
+        const correct = current.ans === userAns;
+        answeredCount++;
+        if (correct) correctCount++;
+
+        document.getElementById("result").textContent =
+            correct ? "⭕ 正解！" : "❌ 不正解…（答え：" + current.ans + "）";
+
+        document.getElementById("btn-true").disabled = true;
+        document.getElementById("btn-false").disabled = true;
+
+        updateStats();
+
+        document.getElementById("nextBtn").style.display = "inline-block";
+    }
+
+    document.getElementById("btn-true").onclick = () => answer("○");
+    document.getElementById("btn-false").onclick = () => answer("×");
+    document.getElementById("nextBtn").onclick = next;
+
+    loadCSV();
+</script>
+
+</body>
+</html>
